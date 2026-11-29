@@ -34,7 +34,7 @@ func TestExampleCRUDFlows(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("create status=%d", rec.Code)
 	}
-	if len(store.List()) != 3 {
+	if len(store.List()) != 101 {
 		t.Fatalf("create did not add a user")
 	}
 
@@ -107,8 +107,9 @@ func TestExampleNavigationAndEmptyState(t *testing.T) {
 	}
 
 	// Empty state still shows EmptyText and Add User button
-	store.Delete(1)
-	store.Delete(2)
+	for _, user := range store.List() {
+		store.Delete(user.ID)
+	}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/users", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "No users found") || !strings.Contains(rec.Body.String(), "Add User") {

@@ -67,4 +67,33 @@ templ Table(config TableConfig) {
 			</div>
 		}
 	</div>
+	if config.Pagination != nil && config.Pagination.TotalPages > 0 {
+		<nav class="d-flex align-items-center justify-content-between mt-3" aria-label="Pagination">
+			if len(config.Pagination.PageSizes) > 0 {
+				<label class="d-flex align-items-center gap-2 text-secondary">
+					<span>Rows per page</span>
+					<select class="form-select form-select-sm w-auto" aria-label="Rows per page" onchange="window.location.href=this.value">
+						for _, option := range config.Pagination.PageSizes {
+						if option.Selected {
+							<option value={ templ.SafeURL(option.Href) } selected>{ option.Size }</option>
+						} else {
+							<option value={ templ.SafeURL(option.Href) }>{ option.Size }</option>
+						}
+						}
+					</select>
+				</label>
+			}
+			if config.Pagination.PreviousHref == "" {
+				<span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">Previous</span>
+			} else {
+				<a class="btn btn-sm btn-outline-secondary" href={ templ.SafeURL(config.Pagination.PreviousHref) }>Previous</a>
+			}
+			<span class="text-secondary">Page { config.Pagination.Page } of { config.Pagination.TotalPages }</span>
+			if config.Pagination.NextHref == "" {
+				<span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">Next</span>
+			} else {
+				<a class="btn btn-sm btn-outline-secondary" href={ templ.SafeURL(config.Pagination.NextHref) }>Next</a>
+			}
+		</nav>
+	}
 }

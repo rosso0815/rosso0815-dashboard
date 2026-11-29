@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"log"
 	"net/http"
 	"sort"
@@ -9,7 +8,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/a-h/templ"
 	"github.com/rosso0815/rosso0815-dashboard/admin"
 )
 
@@ -26,13 +24,20 @@ type UserStore struct {
 	nextID int
 }
 
+// add testdata for 100 entries
 func NewUserStore() *UserStore {
 	return &UserStore{
-		users: map[int]User{
-			1: {ID: 1, Name: "Ada Lovelace", Email: "ada@example.com"},
-			2: {ID: 2, Name: "Grace Hopper", Email: "grace@example.com"},
-		},
-		nextID: 3,
+		users: func() map[int]User {
+			users := map[int]User{
+				1: {ID: 1, Name: "Ada Lovelace", Email: "ada@example.com"},
+				2: {ID: 2, Name: "Grace Hopper", Email: "grace@example.com"},
+			}
+			for i := 3; i <= 100; i++ {
+				users[i] = User{ID: i, Name: "User " + strconv.Itoa(i), Email: "user" + strconv.Itoa(i) + "@example.com"}
+			}
+			return users
+		}(),
+		nextID: 101,
 	}
 }
 
@@ -86,6 +91,7 @@ func (s *UserStore) Delete(id int) bool {
 
 var nav = []admin.NavItem{
 	{Label: "Users", Href: "/admin/users"},
+	{Label: "Hello", Href: "/admin/hello"},
 	{Label: "Profile", Href: "/admin/profile"},
 }
 
@@ -114,11 +120,20 @@ func NewMux(store *UserStore) *http.ServeMux {
 		Handlers: admin.ResourceHandlers{
 			List: func() ([]admin.TableRow, error) {
 				users := store.List()
-				rows := make([]admin.TableRow, 0, len(users))
-				for _, user := range users {
-					rows = append(rows, userToRow(user))
+				return usersToRows(users), nil
+			},
+			ListPage: func(request admin.PageRequest) (admin.PageResult, error) {
+				users := store.List()
+				rows := usersToRows(users)
+				start := (request.Page - 1) * request.PageSize
+				if start >= len(rows) {
+					return admin.PageResult{Total: len(rows)}, nil
 				}
-				return rows, nil
+				end := start + request.PageSize
+				if end > len(rows) {
+					end = len(rows)
+				}
+				return admin.PageResult{Rows: rows[start:end], Total: len(rows)}, nil
 			},
 			Get: func(rawID string) (admin.TableRow, bool) {
 				id, ok := parseID(rawID)
@@ -164,7 +179,10 @@ func NewMux(store *UserStore) *http.ServeMux {
 	})
 
 	mux.HandleFunc("GET /admin/profile", func(w http.ResponseWriter, r *http.Request) {
-		render(w, r, admin.Layout("Profile", nav, "/admin/profile", ProfilePage()))
+		admin.Render(w, r, admin.Layout("Profile", nav, "/admin/profile", ProfilePage()))
+	})
+	mux.HandleFunc("GET /admin/hello", func(w http.ResponseWriter, r *http.Request) {
+		admin.Render(w, r, admin.Layout("Hello", nav, "/admin/hello", admin.Hello()))
 	})
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -188,6 +206,14 @@ func userToRow(user User) admin.TableRow {
 	}
 }
 
+func usersToRows(users []User) []admin.TableRow {
+	rows := make([]admin.TableRow, 0, len(users))
+	for _, user := range users {
+		rows = append(rows, userToRow(user))
+	}
+	return rows
+}
+
 func parseID(raw string) (int, bool) {
 	id, err := strconv.Atoi(raw)
 	if err != nil || id < 1 {
@@ -209,16 +235,6 @@ func validateUserValues(values map[string]string) (string, string, map[string]st
 		errors["email"] = "Email must contain @"
 	}
 	return name, email, errors
-}
-
-func render(w http.ResponseWriter, r *http.Request, component templ.Component) {
-	var buf bytes.Buffer
-	if err := component.Render(r.Context(), &buf); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = buf.WriteTo(w)
 }
 
 func main() {

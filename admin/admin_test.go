@@ -85,6 +85,61 @@ func TestTableRowsAndActions(t *testing.T) {
 			t.Errorf("rendered table missing %q", want)
 		}
 	}
+	if strings.Contains(html, `aria-label="Pagination"`) {
+		t.Fatal("non-paginated table unexpectedly rendered pagination controls")
+	}
+}
+
+func TestTablePaginationControls(t *testing.T) {
+	component := Table(TableConfig{
+		Columns: []TableColumn{{Key: "name", Label: "Name"}},
+		Rows:    []TableRow{{ID: "1", Values: map[string]string{"name": "Ada"}}},
+		Pagination: &TablePagination{
+			Page:         2,
+			PageSize:     25,
+			TotalPages:   3,
+			PreviousHref: "/users?page=1",
+			NextHref:     "/users?page=3",
+			PageSizes: []TablePageSizeOption{
+				{Size: 10, Href: "/users?page=1&page_size=10"},
+				{Size: 25, Href: "/users?page=1&page_size=25", Selected: true},
+			},
+		},
+	})
+
+	var out bytes.Buffer
+	if err := component.Render(context.Background(), &out); err != nil {
+		t.Fatalf("render table: %v", err)
+	}
+	html := out.String()
+	for _, want := range []string{
+		`aria-label="Pagination"`,
+		`href="/users?page=1"`,
+		`href="/users?page=3"`,
+		"Page 2 of 3",
+		`aria-label="Rows per page"`,
+		`value="/users?page=1&amp;page_size=25"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("rendered pagination missing %q", want)
+		}
+	}
+
+	component = Table(TableConfig{
+		Rows: []TableRow{{ID: "1"}},
+		Pagination: &TablePagination{
+			Page:       1,
+			TotalPages: 1,
+		},
+	})
+	out.Reset()
+	if err := component.Render(context.Background(), &out); err != nil {
+		t.Fatalf("render single-page table: %v", err)
+	}
+	html = out.String()
+	if !strings.Contains(html, `aria-disabled="true"`) || !strings.Contains(html, "Page 1 of 1") {
+		t.Fatalf("single-page pagination controls missing: %s", html)
+	}
 }
 
 func TestResourceFormDefaultsAndDeterministicErrors(t *testing.T) {

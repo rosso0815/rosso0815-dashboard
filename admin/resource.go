@@ -3,24 +3,32 @@ package admin
 import (
 	"bytes"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
 )
 
+const DefaultPageSize = 25
+
+var defaultPageSizeOptions = []int{10, 25, 50, 100}
+
 // ResourceConfig wires host-owned ResourceHandlers into standard server-rendered CRUD routes.
 type ResourceConfig struct {
-	BasePath      string
-	Title         string
-	SingularTitle string
-	Nav           []NavItem
-	CurrentPath   string
-	Columns       []TableColumn
-	EmptyText     string
-	CreateLabel   string
-	Fields        []FormField
-	ItemLabel     func(TableRow) string
-	Handlers      ResourceHandlers
+	BasePath        string
+	Title           string
+	SingularTitle   string
+	PageSize        int
+	PageSizeOptions []int
+	Nav             []NavItem
+	CurrentPath     string
+	Columns         []TableColumn
+	EmptyText       string
+	CreateLabel     string
+	Fields          []FormField
+	ItemLabel       func(TableRow) string
+	Handlers        ResourceHandlers
 }
 
 // RegisterResource mounts list, create, edit, and delete routes onto mux using config.Handlers.
@@ -46,28 +54,34 @@ func RegisterResource(mux *http.ServeMux, config ResourceConfig) {
 	}
 
 	mux.HandleFunc("GET "+base, func(w http.ResponseWriter, r *http.Request) {
-		if config.Handlers.List == nil {
+		if config.Handlers.List == nil && config.Handlers.ListPage == nil {
 			renderStatus(w, r, http.StatusNotFound, Layout("Unavailable", config.Nav, currentPath, Unavailable(UnavailableConfig{
 				Title:   listTitle + " unavailable",
 				Message: "No list handler is configured for this resource.",
 			})))
 			return
 		}
-		rows, err := config.Handlers.List()
+		var tableCfg TableConfig
+		var err error
+		if config.Handlers.ListPage != nil {
+			tableCfg, err = paginatedTableConfig(r, listTitle, config)
+		} else {
+			var rows []TableRow
+			rows, err = config.Handlers.List()
+			tableCfg = TableConfig{
+				Title:       listTitle,
+				Columns:     config.Columns,
+				Rows:        rows,
+				EmptyText:   config.EmptyText,
+				CreateLabel: config.CreateLabel,
+			}
+		}
 		if err != nil {
 			renderStatus(w, r, http.StatusInternalServerError, Layout(listTitle, config.Nav, currentPath, Unavailable(UnavailableConfig{
 				Title:   listTitle,
 				Message: "Unable to load entries: " + err.Error(),
 			})))
 			return
-		}
-
-		tableCfg := TableConfig{
-			Title:       listTitle,
-			Columns:     config.Columns,
-			Rows:        rows,
-			EmptyText:   config.EmptyText,
-			CreateLabel: config.CreateLabel,
 		}
 		if config.Handlers.Create != nil {
 			tableCfg.CreateHref = base + "/new"
@@ -174,6 +188,124 @@ func RegisterResource(mux *http.ServeMux, config ResourceConfig) {
 			http.Redirect(w, r, base, http.StatusSeeOther)
 		})
 	}
+}
+
+func paginatedTableConfig(r *http.Request, listTitle string, config ResourceConfig) (TableConfig, error) {
+	page := parsePage(r.URL.Query().Get("page"))
+	pageSize := config.PageSize
+	if pageSize <= 0 {
+		pageSize = DefaultPageSize
+	}
+	pageSizeOptions := pageSizeOptions(config.PageSizeOptions, pageSize)
+	pageSize = parsePageSize(r.URL.Query().Get("page_size"), pageSize, pageSizeOptions)
+	result, err := config.Handlers.ListPage(PageRequest{Page: page, PageSize: pageSize})
+	if err != nil {
+		return TableConfig{}, err
+	}
+	totalPages := pageCount(result.Total, pageSize)
+	if totalPages > 0 && page > totalPages {
+		page = totalPages
+		result, err = config.Handlers.ListPage(PageRequest{Page: page, PageSize: pageSize})
+		if err != nil {
+			return TableConfig{}, err
+		}
+	}
+
+	pagination := &TablePagination{
+		Page:       page,
+		PageSize:   pageSize,
+		TotalPages: totalPages,
+		PageSizes:  make([]TablePageSizeOption, 0, len(pageSizeOptions)),
+	}
+	if page > 1 {
+		pagination.PreviousHref = pageHref(r.URL, page-1)
+	}
+	if page < totalPages {
+		pagination.NextHref = pageHref(r.URL, page+1)
+	}
+	for _, option := range pageSizeOptions {
+		pagination.PageSizes = append(pagination.PageSizes, TablePageSizeOption{
+			Size:     option,
+			Href:     pageSizeHref(r.URL, option),
+			Selected: option == pageSize,
+		})
+	}
+	return TableConfig{
+		Title:       listTitle,
+		Columns:     config.Columns,
+		Rows:        result.Rows,
+		Pagination:  pagination,
+		EmptyText:   config.EmptyText,
+		CreateLabel: config.CreateLabel,
+	}, nil
+}
+
+func parsePage(value string) int {
+	page, err := strconv.Atoi(value)
+	if err != nil || page < 1 {
+		return 1
+	}
+	return page
+}
+
+func parsePageSize(value string, fallback int, options []int) int {
+	size, err := strconv.Atoi(value)
+	if err != nil {
+		return fallback
+	}
+	for _, option := range options {
+		if size == option {
+			return size
+		}
+	}
+	return fallback
+}
+
+func pageSizeOptions(configured []int, current int) []int {
+	source := configured
+	if len(source) == 0 {
+		source = defaultPageSizeOptions
+	}
+	options := make([]int, 0, len(source)+1)
+	seen := make(map[int]struct{}, len(source)+1)
+	for _, option := range source {
+		if option <= 0 {
+			continue
+		}
+		if _, ok := seen[option]; ok {
+			continue
+		}
+		seen[option] = struct{}{}
+		options = append(options, option)
+	}
+	if _, ok := seen[current]; !ok {
+		options = append(options, current)
+	}
+	return options
+}
+
+func pageCount(total, pageSize int) int {
+	if total <= 0 || pageSize <= 0 {
+		return 0
+	}
+	return (total + pageSize - 1) / pageSize
+}
+
+func pageSizeHref(current *url.URL, pageSize int) string {
+	query := current.Query()
+	query.Set("page", "1")
+	query.Set("page_size", strconv.Itoa(pageSize))
+	copy := *current
+	copy.RawQuery = query.Encode()
+	return copy.RequestURI()
+}
+
+func pageHref(current *url.URL, page int) string {
+	query := current.Query()
+	query.Set("page", strconv.Itoa(page))
+	copy := *current
+	copy.RawQuery = query.Encode()
+	return copy.RequestURI()
 }
 
 func findResourceRow(handlers ResourceHandlers, id string) (TableRow, bool) {
