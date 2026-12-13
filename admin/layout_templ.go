@@ -26,7 +26,7 @@ func navLinks(nav []NavItem, currentPath string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<nav class=\"nav nav-pills flex-column\" aria-label=\"Admin navigation\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<nav class=\"nav nav-pills flex-column p-3 mb-auto\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -133,7 +133,7 @@ func Layout(title string, nav []NavItem, currentPath string, content templ.Compo
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</title></head><body class=\"bg-light\"><div class=\"container-fluid p-0\"><div class=\"row g-0 min-vh-100\"><aside class=\"col-12 col-md-3 col-lg-2 bg-white border-end text-dark p-3\"><div class=\"d-none d-md-block\"><a class=\"d-block mb-4 fw-bold text-dark text-decoration-none\" href=\"/\">Admin Dashboard</a>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</title></head><body class=\"bg-light\"><div class=\"d-flex\" style=\"min-height: 100vh\"><nav class=\"d-flex flex-column flex-shrink-0 bg-body border-end\" style=\"width: 270px\"><div class=\"p-3 border-bottom d-flex align-items-center gap-2\"><span class=\"rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center\" style=\"width:40px;height:40px\"><strong>JC</strong></span><div class=\"lh-sm\"><strong class=\"d-block\">Jane Cooper</strong> <span class=\"small text-body-secondary\">Administrator</span></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -141,15 +141,7 @@ func Layout(title string, nav []NavItem, currentPath string, content templ.Compo
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</div><details class=\"d-md-none\"><summary class=\"d-flex align-items-center justify-content-between fw-bold text-dark list-unstyled\" style=\"cursor: pointer;\"><span>Admin Dashboard</span> <span class=\"btn btn-outline-secondary btn-sm\">Menu</span></summary><div class=\"pt-3\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = navLinks(nav, currentPath).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div></details></aside><main class=\"col-12 col-md-9 col-lg-10 bg-light\"><div class=\"container-fluid px-3 px-md-4 py-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<div class=\"p-3 border-top\"><a href=\"#\" class=\"nav-link px-0\"><i class=\"bi bi-question-circle me-2\"></i>Help center</a> <a href=\"#\" class=\"nav-link px-0 text-danger\"><i class=\"bi bi-box-arrow-left me-2\"></i>Sign out</a></div></nav><main class=\"flex-grow-1 p-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -157,7 +149,7 @@ func Layout(title string, nav []NavItem, currentPath string, content templ.Compo
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</div></main></div></div></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</main></div></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
